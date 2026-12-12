@@ -34,6 +34,7 @@ export class OpenF1 {
       // OpenF1 answers 404 when a filter matches nothing.
       if (reply.status === 404) return [];
       if (reply.status === 429 || reply.status >= 500) {
+        if (attempt === RETRIES - 1) break; // no point waiting when there is no next try
         const after = Number(reply.headers.get("Retry-After"));
         await this.sleep(Math.min(MAX_WAIT_MS, after > 0 ? after * 1000 : 1000 * 2 ** attempt));
         continue;
