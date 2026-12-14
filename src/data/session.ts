@@ -21,7 +21,6 @@ export interface DriverInfo {
   code: string;
   name: string;
   team: string;
-  colour: string;
 }
 
 // driver number, lap, start (ms), duration (s), sector 1, sector 2, sector 3, out-lap (1/0)
@@ -84,7 +83,6 @@ export function compact(
         code: d.name_acronym,
         name: d.full_name,
         team: d.team_name ?? "Unknown",
-        colour: d.team_colour ? `#${d.team_colour}` : "#888888",
       })),
     laps: laps.map((l) => [
       l.driver_number,
@@ -136,12 +134,12 @@ export async function loadSession(sessionKey: number, api: OpenF1, store: Store)
   const key = `session:${sessionKey}:${VERSION}`;
   const head = await store.get<Omit<CompactSession, "laps"> & { chunks: number }>(key);
   if (head) {
-    const laps: LapRow[] = [];
-    for (let i = 0; i < head.chunks; i++) {
-      laps.push(...((await store.get<LapRow[]>(`${key}:laps:${i}`)) ?? []));
+    const parts = await Promise.all(Array.from({ length: head.chunks }, (_, i) => store.get<LapRow[]>(`${key}:laps:${i}`)));
+    // A chunk can expire before the head does. Part of a race is worse than reading it again.
+    if (parts.every(Boolean)) {
+      const { chunks: _chunks, ...rest } = head;
+      return { ...rest, laps: (parts as LapRow[][]).flat() };
     }
-    const { chunks: _chunks, ...rest } = head;
-    return { ...rest, laps };
   }
 
   const [session] = await api.get<Session>("sessions", { session_key: sessionKey });

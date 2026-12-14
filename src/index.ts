@@ -3,7 +3,7 @@ import { stintDetail } from "./calc/debrief";
 import { reviewStops, pitStops as allStops } from "./calc/pits";
 import { lapTable } from "./calc/laps";
 import { rejoin } from "./calc/rejoin";
-import { meetings, sessions } from "./data/session";
+import { type CompactSession, meetings, sessions } from "./data/session";
 import { openf1, store } from "./data/kvs";
 import { createIssue, projects } from "./jira/issues";
 import { debrief, issueKey, linkPage, pageLink, rememberIssue, session } from "./service";
@@ -121,8 +121,7 @@ const fail = (action: string, error: unknown) => {
   return problem(message);
 };
 
-async function driverCode(sessionKey: number, driver: string): Promise<string> {
-  const { drivers } = await session(sessionKey);
+function driverCode(drivers: CompactSession["drivers"], driver: string): string {
   const wanted = driver.trim().toUpperCase();
   const found = drivers.find(
     (d) => String(d.number) === wanted || d.code === wanted || d.name.toUpperCase().split(" ").includes(wanted),
@@ -135,14 +134,21 @@ export async function findSession(payload: ActionPayload) {
   logCall("findSession", payload);
   try {
     const year = Number(payload.year);
-    const race = (payload.race ?? "").toLowerCase();
+    const race = (payload.race ?? "").trim().toLowerCase();
+    if (!race) return problem("Which race? Give a Grand Prix, country or circuit name.");
     const found = (await meetings(year, openf1(), store)).filter((m) =>
       [m.meeting_name, m.location, m.country_name].some((field) => field.toLowerCase().includes(race)),
     );
     if (!found.length) return problem(`No ${year} race matches "${payload.race}".`);
+    // "Italy" is Imola as well as Monza, so never pick one silently.
+    if (found.length > 1) {
+      return problem(
+        `"${payload.race}" matches more than one ${year} race: ${found.map((m) => m.meeting_name).join(", ")}. Ask which one, then call again with its name.`,
+      );
+    }
     const meeting = found[0];
     const all = await sessions(meeting.meeting_key, openf1(), store);
-    const name = (payload.session ?? "Race").toLowerCase();
+    const name = (payload.session || "Race").toLowerCase();
     const match = all.find((s) => s.session_name.toLowerCase() === name) ?? all.find((s) => s.session_name.toLowerCase().includes(name));
     return {
       race: `${year} ${meeting.meeting_name}`,
@@ -184,8 +190,8 @@ export async function stintAnalysis(payload: ActionPayload) {
   logCall("stintAnalysis", payload);
   try {
     const sessionKey = await sessionFor(payload);
-    const code = await driverCode(sessionKey, String(payload.driver ?? ""));
     const data = await session(sessionKey);
+    const code = driverCode(data.drivers, String(payload.driver ?? ""));
     const stints = (await debrief(sessionKey)).stints.filter((s) => s.driver === code);
     if (payload.stint !== undefined && payload.stint !== null && String(payload.stint) !== "") positiveInt(payload.stint, "stint");
     if (!payload.stint) {
@@ -209,7 +215,7 @@ export async function pitStops(payload: ActionPayload) {
     const sessionKey = await sessionFor(payload);
     const data = await session(sessionKey);
     const reviews = reviewStops(allStops(data));
-    const code = payload.driver ? await driverCode(sessionKey, String(payload.driver)) : null;
+    const code = payload.driver ? driverCode(data.drivers, String(payload.driver)) : null;
     const pitLap = payload.pitLap ? positiveInt(payload.pitLap, "pitLap") : null;
     const estimate = code && pitLap ? rejoin(lapTable(data), code, pitLap) : null;
     return {
@@ -234,15 +240,19 @@ export async function createFinding(payload: ActionPayload) {
     const sessionKey = await sessionFor(payload);
     const contentId = payload.context?.confluence?.contentId;
     const link = contentId ? await pageLink(String(contentId)) : undefined;
-    const projectKey = checkedKey(payload.projectKey) || link?.projectKey;
+    const asked = String(payload.projectKey ?? "").trim();
+    // A mistyped key must not fall back to the page's project.
+    if (asked && !checkedKey(asked)) return problem(`"${asked}" isn't a Jira project key. Ask for the key, for example PW.`);
+    const projectKey = checkedKey(asked) || link?.projectKey;
     if (!projectKey) return problem("Which Jira project should the issue go in? Give its key, for example PW.");
     const existing = await issueKey(sessionKey, String(payload.findingId));
     if (existing) return { created: false, issue: existing, note: "An issue for this finding already exists." };
     const built = await debrief(sessionKey);
     const finding = built.findings.find((f) => f.id === payload.findingId);
     if (!finding) return problem(`No finding ${payload.findingId}. Findings: ${built.findings.map((f) => f.id).join(", ") || "none"}.`);
-    const pageUrl = link?.pageUrl ?? "";
-    const siteUrl = siteOrigin(pageUrl ? new URL(pageUrl).origin : "");
+    // The page may debrief another session than the one asked about; don't link the issue to it then.
+    const pageUrl = link?.sessionKey === sessionKey ? link.pageUrl : "";
+    const siteUrl = siteOrigin(link?.pageUrl ? new URL(link.pageUrl).origin : "");
     const issue = await createIssue(finding, built.session, projectKey, pageUrl, siteUrl);
     await rememberIssue(sessionKey, finding.id, issue);
     return { created: true, issue };

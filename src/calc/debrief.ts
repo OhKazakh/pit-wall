@@ -11,7 +11,6 @@ export interface DriverSummary {
   driver: string;
   name: string;
   team: string;
-  colour: string;
   position: number | null;
   laps: number;
   bestLap: number | null;
@@ -42,7 +41,8 @@ export function buildDebrief(session: CompactSession): Debrief {
   const race = isRace(session.info.type);
   const order = race ? finishingOrder(laps) : [];
   const stints = stintWear(laps, race);
-  const stops = race ? reviewStops(pitStops(session)) : [];
+  const visits = race ? pitStops(session) : [];
+  const stops = reviewStops(visits);
   const leaderLaps = new Set(laps.filter((l) => isNeutralised(l.status)).map((l) => l.lap));
   const best = (driver: string) => {
     const times = laps.filter((l) => l.driver === driver && l.accurate).map((l) => l.time as number);
@@ -53,11 +53,10 @@ export function buildDebrief(session: CompactSession): Debrief {
       driver: d.code,
       name: displayName(d.name),
       team: d.team,
-      colour: d.colour,
       position: order.includes(d.code) ? order.indexOf(d.code) + 1 : null,
       laps: laps.filter((l) => l.car === d.number && l.end !== null).length,
       bestLap: best(d.code),
-      stops: stops.filter((s) => s.car === d.number).length,
+      stops: visits.filter((s) => s.car === d.number).length, // also those with no time to compare
     }))
     .sort((a, b) => (a.position ?? 99) - (b.position ?? 99) || (a.bestLap ?? 1e9) - (b.bestLap ?? 1e9));
   return {

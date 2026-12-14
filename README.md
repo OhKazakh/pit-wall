@@ -85,6 +85,7 @@ It stores no names of people on your site. Lap and pit data is about drivers in 
 
 - OpenF1 has timing data from the 2023 season on.
 - Stationary pit times exist in recent seasons only. Older stops are compared by pit lane time.
+- Some stops have no stationary time where others in the session do. They count towards a driver's stops but aren't listed or compared.
 - The order at the flag is the order on track. Post-race penalties aren't applied.
 - The numbers are as good as the public feed. A team running its own telemetry would replace `src/openf1` and `src/data` and keep the rest.
 - The agent's wording comes from Rovo's model. The numbers come from the actions.

@@ -28,7 +28,6 @@ export interface Driver {
   name_acronym: string;
   full_name: string;
   team_name: string | null;
-  team_colour: string | null;
 }
 
 export interface Lap {

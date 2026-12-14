@@ -123,10 +123,17 @@ export async function createIssue(
 }
 
 export async function projects(): Promise<{ key: string; name: string }[]> {
-  const reply = await asUser().requestJira(route`/rest/api/3/project/search?maxResults=50&orderBy=name`, {
-    headers: { Accept: "application/json" },
-  });
-  if (!reply.ok) return [];
-  const body = (await reply.json()) as { values: { key: string; name: string }[] };
-  return body.values.map(({ key, name }) => ({ key, name }));
+  const all: { key: string; name: string }[] = [];
+  // Jira hands out at most 100 a page. shortcut: stops at 1,000; make the picker searchable past that.
+  for (let startAt = 0; startAt < 1000; startAt += 100) {
+    const reply = await asUser().requestJira(
+      route`/rest/api/3/project/search?startAt=${startAt}&maxResults=100&orderBy=name`,
+      { headers: { Accept: "application/json" } },
+    );
+    if (!reply.ok) return [];
+    const body = (await reply.json()) as { values: { key: string; name: string }[]; isLast?: boolean };
+    all.push(...body.values.map(({ key, name }) => ({ key, name })));
+    if (body.isLast ?? true) break;
+  }
+  return all;
 }

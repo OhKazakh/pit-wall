@@ -28,7 +28,7 @@ const Config = () => {
   const context = useProductContext();
   const saved = (context?.extension?.config ?? {}) as Record<string, string>;
   const [year, setYear] = useState<Option>(seasons[0]);
-  const [races, setRaces] = useState<Option[]>([]);
+  const [races, setRaces] = useState<Option[] | null>(null); // null while loading
   const [race, setRace] = useState<Option | null>(null);
   const [sessions, setSessions] = useState<Option[]>([]);
   const [session, setSession] = useState<Option | null>(null);
@@ -52,30 +52,52 @@ const Config = () => {
       .catch(() => setProjects([]));
   }, [saved.projectKey]);
 
+  // The saved settings arrive with the context, and a reply for an earlier choice must not win.
+  const ready = Boolean(context);
   useEffect(() => {
+    if (!ready) return;
+    let current = true;
     setRace(null);
+    setRaces(null);
     setSessions([]);
+    setError("");
     call<{ key: number; name: string }[]>("meetings", { year: year.value })
       .then((found) => {
+        if (!current) return;
         const options = found.map((m) => ({ label: m.name, value: String(m.key) }));
         setRaces(options);
         if (saved.meetingKey) setRace(options.find((o) => o.value === saved.meetingKey) ?? null);
       })
-      .catch((e) => setError(String(e)));
-  }, [year.value]);
+      .catch((e) => {
+        if (!current) return;
+        setRaces([]);
+        setError(String(e));
+      });
+    return () => {
+      current = false;
+    };
+  }, [ready, year.value, saved.meetingKey]);
 
   useEffect(() => {
     setSession(null);
     if (!race) return;
+    let current = true;
+    setError("");
     call<{ key: number; name: string }[]>("sessions", { meetingKey: race.value })
       .then((found) => {
+        if (!current) return;
         const options = found.map((s) => ({ label: s.name, value: String(s.key) }));
         setSessions(options);
         setSession(
           options.find((o) => o.value === saved.sessionKey) ?? options.find((o) => o.label === "Race") ?? null,
         );
       })
-      .catch((e) => setError(String(e)));
+      .catch((e) => {
+        if (current) setError(String(e));
+      });
+    return () => {
+      current = false;
+    };
   }, [race?.value]);
 
   const save = () =>
@@ -99,7 +121,14 @@ const Config = () => {
       </Stack>
       <Stack space="space.050">
         <Label labelFor="race">Grand Prix</Label>
-        <Select inputId="race" options={races} value={race} onChange={(o: Option) => setRace(o)} isLoading={!races.length} />
+        <Select
+          inputId="race"
+          options={races ?? []}
+          value={race}
+          onChange={(o: Option) => setRace(o)}
+          isLoading={races === null}
+          placeholder={races?.length === 0 ? "No finished races in this season yet" : "Choose a Grand Prix"}
+        />
       </Stack>
       <Stack space="space.050">
         <Label labelFor="session">Session</Label>

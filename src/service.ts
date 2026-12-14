@@ -3,7 +3,7 @@ import { buildDebrief, type Debrief } from "./calc/debrief";
 import { openf1, store } from "./data/kvs";
 import { type CompactSession, loadSession } from "./data/session";
 
-const VERSION = "v2";
+const VERSION = "v3";
 const DEBRIEF_TTL_DAYS = 30;
 
 export interface PageLink {
@@ -28,6 +28,8 @@ export async function debrief(sessionKey: number): Promise<Debrief> {
 export const linkPage = (contentId: string, link: PageLink) => store.set(`page:${contentId}`, link, 0);
 export const pageLink = (contentId: string) => store.get<PageLink>(`page:${contentId}`);
 
+// shortcut: check-then-create, so two people filing one finding in the same seconds get two issues.
+// Claim the key before creating the issue if a team ever hits that.
 export const issueKey = (sessionKey: number, findingId: string) =>
   store.get<{ key: string; url: string }>(`issue:${sessionKey}:${findingId}`);
 export const rememberIssue = (sessionKey: number, findingId: string, issue: { key: string; url: string }) =>

@@ -33,3 +33,12 @@ test("Monza 2025: COL's second stint, with the comparisons done", () => {
   // Laps 39 and 50 are slow but clean: nothing to explain them away.
   expect(detail?.laps.filter((l) => l.lap === 39 || l.lap === 50).map((l) => l.note)).toEqual(["", ""]);
 });
+
+test("a stop with no stationary time still counts towards the driver's stops", () => {
+  const session = monza();
+  const norris = session.drivers.find((d) => d.code === "NOR")!.number;
+  session.pits = session.pits.map((p) => (p[0] === norris ? [p[0], p[1], p[2], p[3], null] : p));
+  const d = buildDebrief(session);
+  expect(d.stops.some((s) => s.driver === "NOR")).toBe(false);
+  expect(d.drivers.find((x) => x.driver === "NOR")?.stops).toBe(1);
+});
