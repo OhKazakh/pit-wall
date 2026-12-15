@@ -6,6 +6,8 @@ const requestJira = vi.fn();
 vi.mock("../src/data/kvs", () => ({
   store: { get: async (key: string) => saved.get(key), set: async (key: string, value: unknown) => void saved.set(key, value) },
   openf1: () => ({ get: async () => [] }),
+  claim: async (key: string) => !saved.has(key) && !!saved.set(key, { at: 0 }),
+  release: async (key: string) => void saved.delete(key),
 }));
 vi.mock("@forge/api", () => ({
   asUser: () => ({ requestJira }),
@@ -79,4 +81,38 @@ test("every page of Jira projects is listed", async () => {
     .mockResolvedValueOnce(reply({ values: [{ key: "A", name: "a" }], isLast: false }))
     .mockResolvedValueOnce(reply({ values: [{ key: "B", name: "b" }], isLast: true }));
   expect((await projects()).map((p) => p.key)).toEqual(["A", "B"]);
+});
+
+test("two people filing one finding at once get one issue", async () => {
+  const data = monza();
+  const key = data.info.key;
+  saved.set(`session:${key}:v1`, { ...data, laps: undefined, chunks: 1 });
+  saved.set(`session:${key}:v1:laps:0`, data.laps);
+  saved.set("page:1", { sessionKey: key, projectKey: "PW", pageUrl: "https://team.atlassian.net/wiki/pages/viewpage.action?pageId=1" });
+  let posts = 0;
+  requestJira.mockImplementation(async (path: string, init?: { method?: string }) => {
+    if (path.includes("createmeta")) return reply({ issueTypes: [{ id: "3", name: "Task" }] });
+    posts++;
+    await new Promise((resolve) => setTimeout(resolve, 100)); // Jira takes a moment
+    return reply({ key: "PW-1" });
+  });
+  const payload = { sessionKey: key, findingId: "stop-NOR-46", context: { confluence: { contentId: "1" } } };
+
+  const [a, b] = await Promise.all([createFinding(payload), createFinding(payload)]);
+
+  expect(posts).toBe(1);
+  expect([a, b].map((r) => (r as { created: boolean }).created).sort()).toEqual([false, true]);
+  expect((a as { issue: unknown }).issue).toEqual((b as { issue: unknown }).issue);
+});
+
+test("a failed attempt gives the claim back so the next try can file", async () => {
+  const data = monza();
+  const key = data.info.key;
+  saved.set(`session:${key}:v1`, { ...data, laps: undefined, chunks: 1 });
+  saved.set(`session:${key}:v1:laps:0`, data.laps);
+  saved.set("page:1", { sessionKey: key, projectKey: "PW", pageUrl: "" });
+  requestJira.mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({}), text: async () => "no" });
+  const payload = { sessionKey: key, findingId: "stop-NOR-46", context: { confluence: { contentId: "1" } } };
+  expect(await createFinding(payload)).toMatchObject({ answered: false });
+  expect(saved.has(`claim:${key}:stop-NOR-46`)).toBe(false);
 });

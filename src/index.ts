@@ -6,7 +6,7 @@ import { rejoin } from "./calc/rejoin";
 import { type CompactSession, meetings, sessions } from "./data/session";
 import { openf1, store } from "./data/kvs";
 import { createIssue, projects } from "./jira/issues";
-import { debrief, issueKey, linkPage, pageLink, rememberIssue, session } from "./service";
+import { debrief, fileOnce, issueKey, linkPage, pageLink, session } from "./service";
 import { pageAddress, positiveInt, projectKey as checkedKey, siteOrigin } from "./trust";
 
 const resolver = new Resolver();
@@ -66,13 +66,12 @@ resolver.define("createIssue", async ({ payload, context }) => {
   const { sessionKey, projectKey, site, pageUrl } = macroSettings(context, payload);
   if (!projectKey) throw new Error("Pick a Jira project in this macro's settings first.");
   const findingId = String(payload.findingId ?? "");
-  const existing = await issueKey(sessionKey, findingId);
-  if (existing) return existing;
-  const built = await debrief(sessionKey);
-  const finding = built.findings.find((f) => f.id === findingId);
-  if (!finding) throw new Error("That finding is no longer in the debrief.");
-  const issue = await createIssue(finding, built.session, projectKey, pageUrl, site);
-  await rememberIssue(sessionKey, finding.id, issue);
+  const { issue } = await fileOnce(sessionKey, findingId, async () => {
+    const built = await debrief(sessionKey);
+    const finding = built.findings.find((f) => f.id === findingId);
+    if (!finding) throw new Error("That finding is no longer in the debrief.");
+    return createIssue(finding, built.session, projectKey, pageUrl, site);
+  });
   return issue;
 });
 
@@ -245,17 +244,17 @@ export async function createFinding(payload: ActionPayload) {
     if (asked && !checkedKey(asked)) return problem(`"${asked}" isn't a Jira project key. Ask for the key, for example PW.`);
     const projectKey = checkedKey(asked) || link?.projectKey;
     if (!projectKey) return problem("Which Jira project should the issue go in? Give its key, for example PW.");
-    const existing = await issueKey(sessionKey, String(payload.findingId));
-    if (existing) return { created: false, issue: existing, note: "An issue for this finding already exists." };
-    const built = await debrief(sessionKey);
-    const finding = built.findings.find((f) => f.id === payload.findingId);
-    if (!finding) return problem(`No finding ${payload.findingId}. Findings: ${built.findings.map((f) => f.id).join(", ") || "none"}.`);
+    const findingId = String(payload.findingId);
     // The page may debrief another session than the one asked about; don't link the issue to it then.
     const pageUrl = link?.sessionKey === sessionKey ? link.pageUrl : "";
     const siteUrl = siteOrigin(link?.pageUrl ? new URL(link.pageUrl).origin : "");
-    const issue = await createIssue(finding, built.session, projectKey, pageUrl, siteUrl);
-    await rememberIssue(sessionKey, finding.id, issue);
-    return { created: true, issue };
+    const { issue, created } = await fileOnce(sessionKey, findingId, async () => {
+      const built = await debrief(sessionKey);
+      const finding = built.findings.find((f) => f.id === findingId);
+      if (!finding) throw new Error(`No finding ${findingId}. Findings: ${built.findings.map((f) => f.id).join(", ") || "none"}.`);
+      return createIssue(finding, built.session, projectKey, pageUrl, siteUrl);
+    });
+    return created ? { created, issue } : { created, issue, note: "An issue for this finding already exists." };
   } catch (error) {
     return fail("createFinding", error);
   }

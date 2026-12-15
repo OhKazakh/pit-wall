@@ -1,6 +1,6 @@
 // What the macro's resolver and the Rovo actions share: cached debriefs and the page links.
 import { buildDebrief, type Debrief } from "./calc/debrief";
-import { openf1, store } from "./data/kvs";
+import { claim, openf1, release, store } from "./data/kvs";
 import { type CompactSession, loadSession } from "./data/session";
 
 const VERSION = "v3";
@@ -28,9 +28,42 @@ export async function debrief(sessionKey: number): Promise<Debrief> {
 export const linkPage = (contentId: string, link: PageLink) => store.set(`page:${contentId}`, link, 0);
 export const pageLink = (contentId: string) => store.get<PageLink>(`page:${contentId}`);
 
-// shortcut: check-then-create, so two people filing one finding in the same seconds get two issues.
-// Claim the key before creating the issue if a team ever hits that.
+type Issue = { key: string; url: string };
+
 export const issueKey = (sessionKey: number, findingId: string) =>
-  store.get<{ key: string; url: string }>(`issue:${sessionKey}:${findingId}`);
-export const rememberIssue = (sessionKey: number, findingId: string, issue: { key: string; url: string }) =>
+  store.get<Issue>(`issue:${sessionKey}:${findingId}`);
+export const rememberIssue = (sessionKey: number, findingId: string, issue: Issue) =>
   store.set(`issue:${sessionKey}:${findingId}`, issue, 0);
+
+const WAIT_MS = 300;
+const WAITS = 30;
+
+// One issue per finding, even when two people file it at once: the first takes the claim and
+// creates the issue, the other waits for it and gets the same one back.
+export async function fileOnce(
+  sessionKey: number,
+  findingId: string,
+  create: () => Promise<Issue>,
+): Promise<{ issue: Issue; created: boolean }> {
+  const existing = await issueKey(sessionKey, findingId);
+  if (existing) return { issue: existing, created: false };
+  const claimKey = `claim:${sessionKey}:${findingId}`;
+  if (!(await claim(claimKey))) {
+    for (let i = 0; i < WAITS; i++) {
+      await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
+      const issue = await issueKey(sessionKey, findingId);
+      if (issue) return { issue, created: false };
+    }
+    throw new Error("Someone else is filing this finding right now. Try again in a moment.");
+  }
+  let issue: Issue;
+  try {
+    issue = await create();
+  } catch (error) {
+    await release(claimKey); // nothing was filed, so the next try may go ahead
+    throw error;
+  }
+  // If this write fails the claim stays, so a retry can't file a second issue within 5 minutes.
+  await rememberIssue(sessionKey, findingId, issue);
+  return { issue, created: true };
+}
