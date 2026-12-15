@@ -58,6 +58,22 @@ test("an issue links the page only when the page debriefs that session", async (
   expect(requestJira.mock.calls.at(-1)?.[1].body).toContain("not linked");
 });
 
+test("an issue filed away from a debrief page still gets a full link", async () => {
+  saved.set("debrief:1:v3", {
+    session: { key: 1, year: 2025, meetingName: "Italian Grand Prix", name: "Race" },
+    findings: [{ id: "stop-NOR-46", kind: "slow-stop", title: "t", detail: "d", numbers: {} }],
+  });
+  requestJira.mockImplementation(async (path: string) => {
+    if (path.includes("serverInfo")) return reply({ baseUrl: "https://team.atlassian.net" });
+    return reply(path.includes("createmeta") ? { issueTypes: [{ id: "3", name: "Task" }] } : { key: "PW-1" });
+  });
+
+  expect(await createFinding({ sessionKey: 1, findingId: "stop-NOR-46", projectKey: "PW" })).toEqual({
+    created: true,
+    issue: { key: "PW-1", url: "https://team.atlassian.net/browse/PW-1" },
+  });
+});
+
 test("every page of Jira projects is listed", async () => {
   requestJira
     .mockResolvedValueOnce(reply({ values: [{ key: "A", name: "a" }], isLast: false }))

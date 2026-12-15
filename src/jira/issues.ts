@@ -90,6 +90,14 @@ async function issueType(projectKey: string): Promise<string> {
   return task.id;
 }
 
+// The agent can be asked away from a debrief page, where only Jira knows the site's address.
+async function jiraAddress(): Promise<string> {
+  const reply = await asUser().requestJira(route`/rest/api/3/serverInfo`, { headers: { Accept: "application/json" } });
+  // Not worth losing the issue over: the link stays relative.
+  if (!reply.ok) return "";
+  return ((await reply.json()) as { baseUrl?: string }).baseUrl ?? "";
+}
+
 // Created as the person who asked, so Jira's own permissions apply.
 export async function createIssue(
   finding: Finding,
@@ -119,7 +127,8 @@ export async function createIssue(
   }
   if (!reply.ok) throw new Error(`Jira refused the issue (${reply.status}): ${await reply.text()}`);
   const { key } = (await reply.json()) as { key: string };
-  return { key, url: `${siteUrl.replace(/\/$/, "")}/browse/${key}` };
+  const site = siteUrl || (await jiraAddress());
+  return { key, url: `${site.replace(/\/$/, "")}/browse/${key}` };
 }
 
 export async function projects(): Promise<{ key: string; name: string }[]> {
