@@ -120,10 +120,13 @@ const fail = (action: string, error: unknown) => {
   return problem(message);
 };
 
-function driverCode(drivers: CompactSession["drivers"], driver: string): string {
-  const wanted = driver.trim().toUpperCase();
+// OpenF1 writes "HULKENBERG" but "São Paulo", and people type either way.
+const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+export function driverCode(drivers: CompactSession["drivers"], driver: string): string {
+  const wanted = plain(driver.trim());
   const found = drivers.find(
-    (d) => String(d.number) === wanted || d.code === wanted || d.name.toUpperCase().split(" ").includes(wanted),
+    (d) => String(d.number) === wanted || plain(d.code) === wanted || plain(d.name).split(" ").includes(wanted),
   );
   if (!found) throw new Error(`No driver "${driver}" in this session. Drivers: ${drivers.map((d) => `${d.code} (${d.number})`).join(", ")}.`);
   return found.code;
@@ -133,10 +136,10 @@ export async function findSession(payload: ActionPayload) {
   logCall("findSession", payload);
   try {
     const year = Number(payload.year);
-    const race = (payload.race ?? "").trim().toLowerCase();
+    const race = plain((payload.race ?? "").trim());
     if (!race) return problem("Which race? Give a Grand Prix, country or circuit name.");
     const found = (await meetings(year, openf1(), store)).filter((m) =>
-      [m.meeting_name, m.location, m.country_name].some((field) => field.toLowerCase().includes(race)),
+      [m.meeting_name, m.location, m.country_name].some((field) => plain(field).includes(race)),
     );
     if (!found.length) return problem(`No ${year} race matches "${payload.race}".`);
     // "Italy" is Imola as well as Monza, so never pick one silently.

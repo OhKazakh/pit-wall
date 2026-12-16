@@ -14,7 +14,7 @@ vi.mock("@forge/api", () => ({
   route: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw({ raw: parts }, ...values),
 }));
 
-const { createFinding, findSession } = await import("../src/index");
+const { createFinding, driverCode, findSession } = await import("../src/index");
 const { projects } = await import("../src/jira/issues");
 
 const reply = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => "" });
@@ -39,6 +39,19 @@ test("a race name that fits two Grands Prix is asked about, not guessed", async 
   expect(await findSession({ year: 2025, race: "Italy" })).toMatchObject({ answered: false });
   expect(await findSession({ year: 2025, race: " " })).toMatchObject({ answered: false });
   expect(await findSession({ year: 2025, race: "Monza", session: "" })).toMatchObject({ sessionKey: 9 });
+});
+
+test("a race is found whether or not the name is typed with its accents", async () => {
+  saved.set("meetings:2025:v1", [meeting(3, "São Paulo Grand Prix", "São Paulo", "Brazil")]);
+  saved.set("sessions:3:v1", [{ session_key: 7, session_name: "Race" }]);
+  for (const race of ["Sao Paulo", "São Paulo", "são paulo"]) {
+    expect(await findSession({ year: 2025, race })).toMatchObject({ sessionKey: 7 });
+  }
+});
+
+test("a driver is found when the surname is typed with accents OpenF1 leaves out", () => {
+  const drivers = [{ number: 27, code: "HUL", name: "Nico HULKENBERG", team: "Kick Sauber" }];
+  expect(driverCode(drivers, "Hülkenberg")).toBe("HUL");
 });
 
 test("an issue links the page only when the page debriefs that session", async () => {
