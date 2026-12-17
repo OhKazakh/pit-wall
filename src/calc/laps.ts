@@ -32,7 +32,7 @@ export function lapTable(session: CompactSession): LapRecord[] {
     const time = !race && outLap ? null : duration;
     const next = rows[i + 1];
     // A lap without a time ends when the driver's next lap starts.
-    const end = start !== null && time !== null ? start + time * 1000 : next && next[0] === car ? next[2] : null;
+    const end = start !== null && time !== null ? start + time * 1000 : next && next[0] === car && next[1] === lap + 1 ? next[2] : null;
     const driver = drivers.get(car);
     return {
       car,
