@@ -96,6 +96,11 @@ test("every page of Jira projects is listed", async () => {
   expect((await projects()).map((p) => p.key)).toEqual(["A", "B"]);
 });
 
+test("a refused project list is an error, not an empty list", async () => {
+  requestJira.mockResolvedValueOnce({ ...reply({}), ok: false, status: 403 });
+  await expect(projects()).rejects.toThrow("Jira didn't list your projects (403).");
+});
+
 test("two people filing one finding at once get one issue", async () => {
   const data = monza();
   const key = data.info.key;

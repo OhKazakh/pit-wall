@@ -10,34 +10,33 @@ import ForgeReconciler, {
   useProductContext,
 } from "@forge/react";
 import React, { useEffect, useState } from "react";
-import { call } from "./call";
+import { call, errorText } from "./call";
+import { dropIfEmpty, seasonsUpTo } from "./seasons";
 
 interface Option {
   label: string;
   value: string;
 }
 
-// OpenF1 has timing data from the 2023 season on.
-const FIRST_SEASON = 2023;
-const seasons: Option[] = Array.from({ length: new Date().getFullYear() - FIRST_SEASON + 1 }, (_, i) => {
-  const year = String(new Date().getFullYear() - i);
-  return { label: year, value: year };
-});
+const yearOption = (year: string): Option => ({ label: year, value: year });
 
 const Config = () => {
   const context = useProductContext();
   const saved = (context?.extension?.config ?? {}) as Record<string, string>;
-  const [year, setYear] = useState<Option>(seasons[0]);
+  const [seasons, setSeasons] = useState(() => seasonsUpTo(new Date().getFullYear()));
+  const [year, setYear] = useState<Option>(yearOption(seasons[0]));
   const [races, setRaces] = useState<Option[] | null>(null); // null while loading
   const [race, setRace] = useState<Option | null>(null);
   const [sessions, setSessions] = useState<Option[]>([]);
   const [session, setSession] = useState<Option | null>(null);
+  const [racesFailed, setRacesFailed] = useState(false);
   const [projects, setProjects] = useState<Option[]>([]);
+  const [projectsError, setProjectsError] = useState("");
   const [project, setProject] = useState<Option | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (saved.year) setYear({ label: saved.year, value: saved.year });
+    if (saved.year) setYear(yearOption(saved.year));
     if (saved.projectKey) setProject({ label: saved.projectKey, value: saved.projectKey });
   }, [saved.year, saved.projectKey]);
 
@@ -46,10 +45,11 @@ const Config = () => {
       .then((found) => {
         const options = found.map((p) => ({ label: `${p.name} (${p.key})`, value: p.key }));
         setProjects(options);
+        setProjectsError("");
         const current = options.find((o) => o.value === saved.projectKey);
         if (current) setProject(current);
       })
-      .catch(() => setProjects([]));
+      .catch((e) => setProjectsError(errorText(e)));
   }, [saved.projectKey]);
 
   // The saved settings arrive with the context, and a reply for an earlier choice must not win.
@@ -59,11 +59,18 @@ const Config = () => {
     let current = true;
     setRace(null);
     setRaces(null);
+    setRacesFailed(false);
     setSessions([]);
     setError("");
     call<{ key: number; name: string }[]>("meetings", { year: year.value })
       .then((found) => {
         if (!current) return;
+        const offered = dropIfEmpty(seasons, year.value, found.length);
+        if (offered !== seasons) {
+          setSeasons(offered);
+          setYear(yearOption(offered[0]));
+          return;
+        }
         const options = found.map((m) => ({ label: m.name, value: String(m.key) }));
         setRaces(options);
         if (saved.meetingKey) setRace(options.find((o) => o.value === saved.meetingKey) ?? null);
@@ -71,7 +78,8 @@ const Config = () => {
       .catch((e) => {
         if (!current) return;
         setRaces([]);
-        setError(String(e));
+        setRacesFailed(true);
+        setError(errorText(e));
       });
     return () => {
       current = false;
@@ -93,7 +101,7 @@ const Config = () => {
         );
       })
       .catch((e) => {
-        if (current) setError(String(e));
+        if (current) setError(errorText(e));
       });
     return () => {
       current = false;
@@ -117,7 +125,7 @@ const Config = () => {
       {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
       <Stack space="space.050">
         <Label labelFor="season">Season</Label>
-        <Select inputId="season" options={seasons} value={year} onChange={(o: Option) => setYear(o)} />
+        <Select inputId="season" options={seasons.map(yearOption)} value={year} onChange={(o: Option) => setYear(o)} />
       </Stack>
       <Stack space="space.050">
         <Label labelFor="race">Grand Prix</Label>
@@ -127,7 +135,7 @@ const Config = () => {
           value={race}
           onChange={(o: Option) => setRace(o)}
           isLoading={races === null}
-          placeholder={races?.length === 0 ? "No finished races in this season yet" : "Choose a Grand Prix"}
+          placeholder={racesFailed ? "Couldn't load the races" : races?.length === 0 ? "No races in this season yet" : "Choose a Grand Prix"}
         />
       </Stack>
       <Stack space="space.050">
@@ -142,8 +150,9 @@ const Config = () => {
           value={project}
           onChange={(o: Option | null) => setProject(o)}
           isClearable
-          placeholder={projects.length ? "Choose a project" : "No Jira projects found"}
+          placeholder={projects.length ? "Choose a project" : projectsError ? "Couldn't load your projects" : "No Jira projects found"}
         />
+        {projectsError ? <Text>{projectsError} You can save without a project and add one later.</Text> : null}
       </Stack>
       <Text>Timing data comes from OpenF1, a free public API. A team would connect its own telemetry instead.</Text>
       <Button appearance="primary" onClick={save} isDisabled={!session}>

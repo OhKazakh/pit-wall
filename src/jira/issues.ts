@@ -139,7 +139,7 @@ export async function projects(): Promise<{ key: string; name: string }[]> {
       route`/rest/api/3/project/search?startAt=${startAt}&maxResults=100&orderBy=name`,
       { headers: { Accept: "application/json" } },
     );
-    if (!reply.ok) return [];
+    if (!reply.ok) throw new Error(`Jira didn't list your projects (${reply.status}).`);
     const body = (await reply.json()) as { values: { key: string; name: string }[]; isLast?: boolean };
     all.push(...body.values.map(({ key, name }) => ({ key, name })));
     if (body.isLast ?? true) break;
