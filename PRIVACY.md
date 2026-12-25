@@ -31,7 +31,7 @@ Nothing leaves your site except the OpenF1 requests above. Jira issues are creat
 
 ## The Rovo agent
 
-Rovo chat is run by Atlassian under Atlassian's terms. Pit Wall only receives what its actions ask for: a season, a race, a session, a driver, a stint, a finding ID, a Jira project key and the page ID.
+Rovo chat is run by Atlassian under Atlassian's terms. Pit Wall only receives what its actions ask for: a season, a race, a session, a driver, a stint, a pit lap, a finding ID, a Jira project key and the page ID.
 
 ## Questions
 

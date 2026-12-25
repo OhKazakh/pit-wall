@@ -139,7 +139,7 @@ export async function findSession(payload: ActionPayload) {
     const race = plain((payload.race ?? "").trim());
     if (!race) return problem("Which race? Give a Grand Prix, country or circuit name.");
     const found = (await meetings(year, openf1(), store)).filter((m) =>
-      [m.meeting_name, m.location, m.country_name].some((field) => plain(field).includes(race)),
+      [m.meeting_name, m.location, m.country_name, m.circuit_short_name].some((field) => plain(field).includes(race)),
     );
     if (!found.length) return problem(`No ${year} race matches "${payload.race}".`);
     // "Italy" is Imola as well as Monza, so never pick one silently.

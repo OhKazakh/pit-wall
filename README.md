@@ -34,7 +34,7 @@ The demo uses public Formula 1 timing data from [OpenF1](https://openf1.org). A 
 
 Without a debrief on the page, the agent finds the session from what you name, for example "2024 Silverstone race".
 
-**Jira findings.** An issue from the button or the agent gets the finding as its summary, the numbers as a list, a link back to the debrief page and the label `pit-wall`. It's created as the person who asked, so Jira's own permissions apply. Pit Wall remembers which findings are filed, so the page shows "Filed as PW-1" and neither the button nor the agent files the same finding twice.
+**Jira findings.** An issue from the button or the agent gets the finding as its summary, the numbers as a list, a link back to the page if that page debriefs the session, and the label `pit-wall`. It's created as the person who asked, so Jira's own permissions apply. Pit Wall remembers which findings are filed, so the page shows "Filed as PW-1" and neither the button nor the agent files the same finding twice.
 
 ## Using it
 
@@ -111,7 +111,7 @@ test                tests, with the 2025 Italian Grand Prix as a fixture
 
 ## Development
 
-Needs Node.js 22.23.4 or later and the [Forge CLI](https://developer.atlassian.com/platform/forge/getting-started/).
+Needs Node.js 22 (22.23.4 or later) and the [Forge CLI](https://developer.atlassian.com/platform/forge/getting-started/).
 
 To run the tests, no Atlassian account needed:
 

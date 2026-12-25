@@ -5,6 +5,7 @@ export interface Meeting {
   meeting_name: string;
   location: string;
   country_name: string;
+  circuit_short_name: string;
   date_start: string;
   year: number;
 }

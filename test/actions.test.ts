@@ -18,11 +18,12 @@ const { createFinding, driverCode, findSession } = await import("../src/index");
 const { projects } = await import("../src/jira/issues");
 
 const reply = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => "" });
-const meeting = (key: number, name: string, location: string, country: string) => ({
+const meeting = (key: number, name: string, location: string, country: string, circuit = location) => ({
   meeting_key: key,
   meeting_name: name,
   location,
   country_name: country,
+  circuit_short_name: circuit,
 });
 
 beforeEach(() => {
@@ -41,10 +42,10 @@ test("a race name that fits two Grands Prix is asked about, not guessed", async 
   expect(await findSession({ year: 2025, race: "Monza", session: "" })).toMatchObject({ sessionKey: 9 });
 });
 
-test("a race is found whether or not the name is typed with its accents", async () => {
-  saved.set("meetings:2025:v1", [meeting(3, "São Paulo Grand Prix", "São Paulo", "Brazil")]);
+test("a race is found whether or not the name is typed with its accents, or by its circuit", async () => {
+  saved.set("meetings:2025:v1", [meeting(3, "São Paulo Grand Prix", "São Paulo", "Brazil", "Interlagos")]);
   saved.set("sessions:3:v1", [{ session_key: 7, session_name: "Race" }]);
-  for (const race of ["Sao Paulo", "São Paulo", "são paulo"]) {
+  for (const race of ["Sao Paulo", "São Paulo", "são paulo", "Interlagos"]) {
     expect(await findSession({ year: 2025, race })).toMatchObject({ sessionKey: 7 });
   }
 });
