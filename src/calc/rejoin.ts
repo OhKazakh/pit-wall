@@ -1,5 +1,5 @@
 import { gapsToLeader, type Gap } from "./gaps";
-import { type LapRecord, totalLaps } from "./laps";
+import type { LapRecord } from "./laps";
 import { isNeutralised } from "./status";
 import { median, round } from "./stats";
 
@@ -120,14 +120,17 @@ export interface PitWindowPoint {
   position: number; // where the car would have come out had it pitted at the end of this lap
 }
 
-// The rejoin estimate for every lap but the race's last, when a stop has no lap left to come out on.
+// The rejoin estimate for each lap but a car's last, when a stop has no lap left to come out on.
+// Safety car and VSC laps are left out: a stop's loss there is measured against green-flag pace,
+// but the others are slow too, so the estimate would put the car far too low.
 export function pitWindow(laps: LapRecord[], drivers: string[], gaps: Gap[] = gapsToLeader(laps)): PitWindowPoint[] {
   const losses = stopLosses(laps);
-  const last = totalLaps(laps);
-  return gaps
-    .filter((g) => drivers.includes(g.driver) && g.lap < last)
-    .flatMap(({ driver, lap }) => {
-      const estimate = rejoin(laps, driver, lap, gaps, losses);
-      return estimate ? [{ driver, lap, position: estimate.projectedPosition }] : [];
+  return drivers.flatMap((driver) => {
+    const own = gaps.filter((g) => g.driver === driver);
+    const last = Math.max(...own.map((g) => g.lap));
+    return own.flatMap(({ lap }) => {
+      const estimate = lap < last ? rejoin(laps, driver, lap, gaps, losses) : null;
+      return estimate && !estimate.underSafetyCarOrVsc ? [{ driver, lap, position: estimate.projectedPosition }] : [];
     });
+  });
 }

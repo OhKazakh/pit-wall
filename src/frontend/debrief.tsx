@@ -330,7 +330,7 @@ const App = () => {
                 yAccessor="position"
                 colorAccessor="driver"
                 title="Position after a stop at the end of each lap, top 5 at the flag (1 is the lead)"
-                subtitle="An estimate: the gap to the leader plus this race's median pit loss, with the others keeping their gaps"
+                subtitle="An estimate: the gap to the leader plus this race's median pit loss, with the others keeping their gaps. Safety car and VSC laps are left out."
                 height={360}
               />
             ) : (

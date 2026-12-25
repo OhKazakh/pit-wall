@@ -20,6 +20,7 @@ test("an undercut works when stopping first gets the car ahead once both have st
 test("no undercut when the gap is too big, the stops share a lap or a safety car is out", () => {
   expect(undercuts(duel((l) => (l.driver === "BBB" ? { end: (l.end as number) + 3000 } : {})))).toEqual([]);
   expect(undercuts(duel((l) => (l.driver === "AAA" ? { pitIn: l.lap === 10 || l.lap === 12 } : {})))).toEqual([]);
+  expect(undercuts(duel((l) => (l.driver === "AAA" ? { pitIn: l.lap === 9 || l.lap === 13 } : {})))).toEqual([]);
   expect(undercuts(duel((l) => (l.lap === 13 ? { status: "4" } : {})))).toEqual([]);
 });
 

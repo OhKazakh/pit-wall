@@ -34,9 +34,9 @@ export function undercuts(laps: LapRecord[], gaps: Gap[] = gapsToLeader(laps)): 
     if (gap > UNDERCUT_GAP_S) continue;
     // A rival that stopped on the same lap or the one before has nothing left to answer.
     const reply = laps.find(
-      (l) => l.driver === ahead.driver && l.pitIn && l.lap >= stop.lap && l.lap <= stop.lap + UNDERCUT_WINDOW,
+      (l) => l.driver === ahead.driver && l.pitIn && l.lap >= stop.lap - 1 && l.lap <= stop.lap + UNDERCUT_WINDOW,
     );
-    if (!reply || reply.lap === stop.lap || !greenStop(reply)) continue;
+    if (!reply || reply.lap <= stop.lap || !greenStop(reply)) continue;
     const after = at(stop.driver, reply.lap + 1);
     const rival = at(ahead.driver, reply.lap + 1);
     if (!after || !rival) continue;

@@ -17,7 +17,7 @@ The demo uses public Formula 1 timing data from [OpenF1](https://openf1.org). A 
 - **Lap times**: clean laps of the top 5 at the flag (the 5 quickest outside a race), lap by lap
 - **Tyre wear**: wear per stint as a chart and a table with each stint's laps, clean laps, wear and median lap
 - **Pit stops** (races): every stop against the median it's compared with, served penalties taken out, then the undercut attempts and whether each gained the place
-- **Pit window** (races): where each of the top 5 would have come out had it pitted at the end of each lap
+- **Pit window** (races): where each of the top 5 would have come out had it pitted at the end of each green-flag lap
 - **Gaps** (races): the top 5's gap to the leader, lap by lap
 
 **Race engineer (Rovo agent).** Ask it about the session on the page, or about any session from 2023 on. It has five actions, and its prompt tells it to state only numbers those actions returned. Rovo's debug view lists which actions it called for each answer.
@@ -61,7 +61,7 @@ All the maths lives in [`src/calc`](src/calc) and is covered by tests in [`test`
 
 **Pit loss and rejoin.** A stop costs more than its pit lane time: the car also slows to enter and builds speed on the way out. Pit Wall measures each stop as the in-lap plus the out-lap, less two laps at the car's own pace (the median of its clean laps over the 5 laps before). The session's pit loss is the median of those, kept apart for green-flag stops and stops under a safety car or VSC. At Monza in 2025 the green-flag loss was 24.7 s over 19 stops. To place a car that pits at the end of a lap, its gap to the leader at that lap plus the pit loss is set among everyone else's gaps on the same lap. That assumes the others keep their gaps for the lap it takes, the usual pit-window estimate. For NOR's lap-46 stop at Monza it gives third, 1.1 s ahead of LEC, which is where he came out.
 
-**Pit window.** The chart is the same rejoin estimate, worked out for the top 5 on every lap but the race's last. It uses the green-flag loss on green laps and the safety car loss under a safety car or VSC, where the session has stops of that kind.
+**Pit window.** The chart is the same rejoin estimate, worked out for the top 5 on every lap but each car's last. Laps under a safety car or VSC are left out: a stop's loss there is measured against green-flag pace while everyone else is slow too, so the estimate would put the car too low. The agent still answers for those laps, so treat its answer there with care.
 
 **Undercuts.** An attempt is a car within 3 s of the car ahead that pits first, with the car ahead pitting 1 to 5 laps later. It worked if the first to stop was ahead at the end of the lap after the second stop. If either stop fell under a safety car, VSC or red flag, the pair is left out, because the place may have changed for that reason. The gap is taken the lap before the first stop. Monza in 2025 had one attempt: STR stopped 2 laps before OCO, 2.3 s behind, and didn't get past.
 

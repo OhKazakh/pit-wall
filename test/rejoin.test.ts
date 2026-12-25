@@ -30,6 +30,14 @@ test("Monza 2025: the pit window has the agent's rejoin position for each lap bu
   expect(window[29].position).toBe(rejoin(laps, "NOR", 30)?.projectedPosition);
 });
 
+test("the pit window leaves out safety car laps and a lapped car's own last lap", () => {
+  const laps = lapTable(monza()).filter((l) => l.driver !== "NOR" || l.lap <= 50);
+  const slow = laps.map((l) => (l.lap === 30 ? { ...l, status: "4" } : l));
+  const window = pitWindow(slow, ["NOR"]).map((p) => p.lap);
+  expect(window).not.toContain(30);
+  expect(window.at(-1)).toBe(49);
+});
+
 test("a lap the driver never finished has no rejoin", () => {
   expect(rejoin(lapTable(monza()), "NOR", 99)).toBeNull();
 });
