@@ -1,5 +1,5 @@
 import { gapsToLeader, type Gap } from "./gaps";
-import type { LapRecord } from "./laps";
+import { type LapRecord, totalLaps } from "./laps";
 import { isNeutralised } from "./status";
 import { median, round } from "./stats";
 
@@ -69,13 +69,17 @@ export interface Rejoin {
 // Where a car would have come out had it pitted at the end of `lap`: its gap to the leader
 // plus the session's typical pit loss, among everyone else's gaps on that lap. It assumes the
 // others keep their gaps for the lap it takes, which is the usual pit-window estimate.
-export function rejoin(laps: LapRecord[], driver: string, lap: number): Rejoin | null {
-  const gaps = gapsToLeader(laps);
+export function rejoin(
+  laps: LapRecord[],
+  driver: string,
+  lap: number,
+  gaps: Gap[] = gapsToLeader(laps),
+  losses: StopLoss[] = stopLosses(laps),
+): Rejoin | null {
   const onLap = gaps.filter((g) => g.lap === lap);
   const own = onLap.find((g) => g.driver === driver);
   if (!own) return null;
 
-  const losses = stopLosses(laps);
   const thisLap = laps.find((l) => l.driver === driver && l.lap === lap);
   const nextLap = laps.find((l) => l.driver === driver && l.lap === lap + 1);
   const neutralised = Boolean(
@@ -108,4 +112,22 @@ export function rejoin(laps: LapRecord[], driver: string, lap: number): Rejoin |
       ? { pittedThisLap: true, loss: real?.loss ?? null, positionAfter: after?.position ?? null }
       : null,
   };
+}
+
+export interface PitWindowPoint {
+  driver: string;
+  lap: number;
+  position: number; // where the car would have come out had it pitted at the end of this lap
+}
+
+// The rejoin estimate for every lap but the race's last, when a stop has no lap left to come out on.
+export function pitWindow(laps: LapRecord[], drivers: string[], gaps: Gap[] = gapsToLeader(laps)): PitWindowPoint[] {
+  const losses = stopLosses(laps);
+  const last = totalLaps(laps);
+  return gaps
+    .filter((g) => drivers.includes(g.driver) && g.lap < last)
+    .flatMap(({ driver, lap }) => {
+      const estimate = rejoin(laps, driver, lap, gaps, losses);
+      return estimate ? [{ driver, lap, position: estimate.projectedPosition }] : [];
+    });
 }

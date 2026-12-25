@@ -4,6 +4,7 @@ import { type Finding, stopFindings, wearFindings } from "./findings";
 import { finishingOrder, gapsToLeader, type Gap } from "./gaps";
 import { isRace, lapTable, type LapRecord, totalLaps } from "./laps";
 import { pitStops, reviewStops, type StopReview } from "./pits";
+import { pitWindow, type PitWindowPoint } from "./rejoin";
 import { isNeutralised } from "./status";
 import { median, round } from "./stats";
 import { type Undercut, undercuts } from "./undercuts";
@@ -27,6 +28,7 @@ export interface Debrief {
   stints: StintWear[];
   stops: StopReview[];
   undercuts: Undercut[];
+  pitWindow: PitWindowPoint[]; // the top 5 at the flag
   gaps: Gap[];
   findings: Finding[];
 }
@@ -70,6 +72,7 @@ export function buildDebrief(session: CompactSession): Debrief {
     lapTimes: representative(laps).map((l) => ({ driver: l.driver, lap: l.lap, time: l.time as number })),
     stints,
     stops,
+    pitWindow: race ? pitWindow(laps, order.slice(0, 5), gaps) : [],
     undercuts: race ? undercuts(laps, gaps) : [],
     gaps,
     findings: [...stopFindings(stops), ...wearFindings(stints)].sort((a, b) => a.lap - b.lap),

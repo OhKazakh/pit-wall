@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { lapTable } from "../src/calc/laps";
-import { rejoin, stopLosses, typicalLoss } from "../src/calc/rejoin";
+import { pitWindow, rejoin, stopLosses, typicalLoss } from "../src/calc/rejoin";
 import { lap } from "./helpers";
 import { monza } from "./monza";
 
@@ -20,6 +20,14 @@ test("Monza 2025: pitting NOR on lap 46 puts him third, as it did", () => {
     carBehind: { driver: "LEC", gap: 1.1 },
     actual: { pittedThisLap: true, loss: 26.7, positionAfter: 3 },
   });
+});
+
+test("Monza 2025: the pit window has the agent's rejoin position for each lap but the last", () => {
+  const laps = lapTable(monza());
+  const window = pitWindow(laps, ["NOR"]);
+  expect(window.map((p) => p.lap)).toEqual(Array.from({ length: 52 }, (_, i) => i + 1));
+  expect(window[45]).toEqual({ driver: "NOR", lap: 46, position: 3 });
+  expect(window[29].position).toBe(rejoin(laps, "NOR", 30)?.projectedPosition);
 });
 
 test("a lap the driver never finished has no rejoin", () => {

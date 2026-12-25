@@ -40,6 +40,8 @@ const lapTime = (s: number | null) => {
   return minutes ? `${minutes}:${(s - minutes * 60).toFixed(3).padStart(6, "0")}` : s.toFixed(3);
 };
 
+const NoData = ({ what }: { what: string }) => <Text>Nothing to show: {what}</Text>;
+
 const FindingCard = ({
   finding,
   issue,
@@ -143,6 +145,8 @@ const App = () => {
   const race = data.session.type === "Race";
   const top = data.drivers.slice(0, 5).map((d) => d.driver);
   const fastest = [...data.drivers].filter((d) => d.bestLap !== null).sort((a, b) => (a.bestLap as number) - (b.bestLap as number))[0];
+  const lapTimes = data.lapTimes.filter((l) => top.includes(l.driver));
+  const worn = data.stints.filter((s) => s.wear !== null);
   const file = async (finding: Finding) => {
     const issue = await call<Issue>("createIssue", {
       sessionKey,
@@ -174,6 +178,7 @@ const App = () => {
           <Tab>Lap times</Tab>
           <Tab>Tyre wear</Tab>
           {race ? <Tab>Pit stops</Tab> : null}
+          {race ? <Tab>Pit window</Tab> : null}
           {race ? <Tab>Gaps</Tab> : null}
         </TabList>
 
@@ -193,28 +198,36 @@ const App = () => {
         </TabPanel>
 
         <TabPanel>
-          <LineChart
-            data={data.lapTimes.filter((l) => top.includes(l.driver))}
-            xAccessor="lap"
-            yAccessor="time"
-            colorAccessor="driver"
-            title={`Clean laps, ${race ? "top 5 at the flag" : "5 quickest"} (seconds)`}
-            subtitle="In-laps, out-laps, safety car laps and laps over 7% off the fastest are left out"
-            height={360}
-          />
+          {lapTimes.length ? (
+            <LineChart
+              data={lapTimes}
+              xAccessor="lap"
+              yAccessor="time"
+              colorAccessor="driver"
+              title={`Clean laps, ${race ? "top 5 at the flag" : "5 quickest"} (seconds)`}
+              subtitle="In-laps, out-laps, safety car laps and laps over 7% off the fastest are left out"
+              height={360}
+            />
+          ) : (
+            <NoData what="no clean laps in this session." />
+          )}
         </TabPanel>
 
         <TabPanel>
           <Stack space="space.200">
-            <BarChart
-              data={data.stints.filter((s) => s.wear !== null).map((s) => ({ stint: `${s.driver} ${s.stint}`, wear: s.wear, compound: s.compound }))}
-              xAccessor="stint"
-              yAccessor="wear"
-              colorAccessor="compound"
-              title="Wear per stint (seconds lost per lap of tyre age)"
-              subtitle={race ? "Fuel-corrected by 0.055 s per lap of fuel. Stints with at least 8 clean laps." : "Stints with at least 8 clean laps."}
-              height={320}
-            />
+            {worn.length ? (
+              <BarChart
+                data={worn.map((s) => ({ stint: `${s.driver} ${s.stint}`, wear: s.wear, compound: s.compound }))}
+                xAccessor="stint"
+                yAccessor="wear"
+                colorAccessor="compound"
+                title="Wear per stint (seconds lost per lap of tyre age)"
+                subtitle={race ? "Fuel-corrected by 0.055 s per lap of fuel. Stints with at least 8 clean laps." : "Stints with at least 8 clean laps."}
+                height={320}
+              />
+            ) : (
+              <NoData what="no stint has the 8 clean laps a wear figure needs." />
+            )}
             <DynamicTable
               head={{
                 cells: ["Driver", "Stint", "Compound", "Laps", "Clean laps", "Wear (s/lap)", "Median lap"].map((label) => ({
@@ -242,15 +255,19 @@ const App = () => {
         {race ? (
           <TabPanel>
             <Stack space="space.200">
-              <BarChart
-                data={data.stops.map((s) => ({ stop: `${s.driver} L${s.lap}`, seconds: s.value, verdict: s.slow ? "1.5 s or more over" : "Within 1.5 s" }))}
-                xAccessor="stop"
-                yAccessor="seconds"
-                colorAccessor="verdict"
-                title={`Pit stops, ${data.stops[0]?.measure === "lane" ? "pit lane time" : "stationary time"} (seconds)`}
-                subtitle="Served time penalties taken out"
-                height={320}
-              />
+              {data.stops.length ? (
+                <BarChart
+                  data={data.stops.map((s) => ({ stop: `${s.driver} L${s.lap}`, seconds: s.value, verdict: s.slow ? "1.5 s or more over" : "Within 1.5 s" }))}
+                  xAccessor="stop"
+                  yAccessor="seconds"
+                  colorAccessor="verdict"
+                  title={`Pit stops, ${data.stops[0]?.measure === "lane" ? "pit lane time" : "stationary time"} (seconds)`}
+                  subtitle="Served time penalties taken out"
+                  height={320}
+                />
+              ) : (
+                <NoData what="OpenF1 has no timed stops for this race." />
+              )}
               <DynamicTable
                 head={{
                   cells: ["Driver", "Lap", "Time", "Median", "Compared with", "Over by", "Penalty served"].map((label) => ({
@@ -301,6 +318,24 @@ const App = () => {
                 <Text>No undercut attempts in this race.</Text>
               )}
             </Stack>
+          </TabPanel>
+        ) : null}
+
+        {race ? (
+          <TabPanel>
+            {data.pitWindow.length ? (
+              <LineChart
+                data={data.pitWindow}
+                xAccessor="lap"
+                yAccessor="position"
+                colorAccessor="driver"
+                title="Position after a stop at the end of each lap, top 5 at the flag (1 is the lead)"
+                subtitle="An estimate: the gap to the leader plus this race's median pit loss, with the others keeping their gaps"
+                height={360}
+              />
+            ) : (
+              <NoData what="this race has no stops to measure a pit loss from." />
+            )}
           </TabPanel>
         ) : null}
 
