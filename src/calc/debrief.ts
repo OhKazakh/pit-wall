@@ -6,6 +6,7 @@ import { isRace, lapTable, type LapRecord, totalLaps } from "./laps";
 import { pitStops, reviewStops, type StopReview } from "./pits";
 import { isNeutralised } from "./status";
 import { median, round } from "./stats";
+import { type Undercut, undercuts } from "./undercuts";
 
 export interface DriverSummary {
   driver: string;
@@ -25,6 +26,7 @@ export interface Debrief {
   lapTimes: { driver: string; lap: number; time: number }[];
   stints: StintWear[];
   stops: StopReview[];
+  undercuts: Undercut[];
   gaps: Gap[];
   findings: Finding[];
 }
@@ -44,6 +46,7 @@ export function buildDebrief(session: CompactSession): Debrief {
   const visits = race ? pitStops(session) : [];
   const stops = reviewStops(visits);
   const leaderLaps = new Set(laps.filter((l) => isNeutralised(l.status)).map((l) => l.lap));
+  const gaps = race ? gapsToLeader(laps) : [];
   const best = (driver: string) => {
     const times = laps.filter((l) => l.driver === driver && l.accurate).map((l) => l.time as number);
     return times.length ? Math.min(...times) : null;
@@ -67,7 +70,8 @@ export function buildDebrief(session: CompactSession): Debrief {
     lapTimes: representative(laps).map((l) => ({ driver: l.driver, lap: l.lap, time: l.time as number })),
     stints,
     stops,
-    gaps: race ? gapsToLeader(laps) : [],
+    undercuts: race ? undercuts(laps, gaps) : [],
+    gaps,
     findings: [...stopFindings(stops), ...wearFindings(stints)].sort((a, b) => a.lap - b.lap),
   };
 }

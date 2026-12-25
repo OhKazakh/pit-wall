@@ -272,6 +272,34 @@ const App = () => {
                   ].map((content, i) => ({ key: String(i), content })),
                 }))}
               />
+              <Heading size="small">Undercuts</Heading>
+              <Text>
+                A car within 3 s of the one ahead stops first, and that car answers within 5 laps. It worked if the first to
+                stop was ahead once both had. Stops under a safety car, VSC or red flag are left out.
+              </Text>
+              {data.undercuts.length ? (
+                <DynamicTable
+                  head={{
+                    cells: ["Stopped first", "Lap", "Car ahead", "Gap before", "Answered on lap", "Result"].map((label) => ({
+                      key: label,
+                      content: label,
+                    })),
+                  }}
+                  rows={data.undercuts.map((u) => ({
+                    key: `${u.attacker}-${u.lap}`,
+                    cells: [
+                      u.attacker,
+                      String(u.lap),
+                      u.defender,
+                      `${u.gap.toFixed(1)} s`,
+                      String(u.replyLap),
+                      u.worked ? "Gained the place" : "Didn't work",
+                    ].map((content, i) => ({ key: String(i), content })),
+                  }))}
+                />
+              ) : (
+                <Text>No undercut attempts in this race.</Text>
+              )}
             </Stack>
           </TabPanel>
         ) : null}
