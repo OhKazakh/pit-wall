@@ -16,7 +16,8 @@ The demo uses public Formula 1 timing data from [OpenF1](https://openf1.org). A 
 - **Findings**: stops and stints that stand out, each with its numbers and a "Create Jira issue" button
 - **Lap times**: clean laps of the top 5 at the flag (the 5 quickest outside a race), lap by lap
 - **Tyre wear**: wear per stint as a chart and a table with each stint's laps, clean laps, wear and median lap
-- **Pit stops** (races): every stop against the median it's compared with, served penalties taken out
+- **Pit stops** (races): every stop against the median it's compared with, served penalties taken out, then the undercut attempts and whether each gained the place
+- **Pit window** (races): where each of the top 5 would have come out had it pitted at the end of each lap
 - **Gaps** (races): the top 5's gap to the leader, lap by lap
 
 **Race engineer (Rovo agent).** Ask it about the session on the page, or about any session from 2023 on. It has five actions, and its prompt tells it to state only numbers those actions returned. Rovo's debug view lists which actions it called for each answer.
@@ -37,7 +38,7 @@ Without a debrief on the page, the agent finds the session from what you name, f
 
 ## Using it
 
-1. Install Pit Wall on a site with Confluence and Jira. Rovo is needed for the agent only, and free plans don't include it. If the install dialog says "Installation failed" for one of the two products, click Install again. Atlassian installs both at once, and on my test sites the second one needed a retry.
+1. Install Pit Wall on a site with Confluence and Jira ([Development](#development) has the steps). Rovo is needed for the agent only, and free plans don't include it. If the install dialog says "Installation failed" for one of the two products, click Install again. Atlassian installs both at once, and on my test sites the second one needed a retry.
 2. Edit a Confluence page, click **+** (Insert elements) in the toolbar and search for **Session debrief**. Choose the session and, for findings, a Jira project. Publish the page.
 3. The first load of a session makes seven requests to OpenF1 and takes a few seconds. After that the session is read from storage.
 4. Open Rovo chat on the page, choose **Race engineer** from the agent list and ask, for example, "Which pit stops were slow, and by how much?"
@@ -59,6 +60,10 @@ All the maths lives in [`src/calc`](src/calc) and is covered by tests in [`test`
 **Slow stops.** A stop is a finding when it is at least 1.5 s slower than its team's median stop in that session. A team needs at least 3 stops for its own median; below that, the session's median is used.
 
 **Pit loss and rejoin.** A stop costs more than its pit lane time: the car also slows to enter and builds speed on the way out. Pit Wall measures each stop as the in-lap plus the out-lap, less two laps at the car's own pace (the median of its clean laps over the 5 laps before). The session's pit loss is the median of those, kept apart for green-flag stops and stops under a safety car or VSC. At Monza in 2025 the green-flag loss was 24.7 s over 19 stops. To place a car that pits at the end of a lap, its gap to the leader at that lap plus the pit loss is set among everyone else's gaps on the same lap. That assumes the others keep their gaps for the lap it takes, the usual pit-window estimate. For NOR's lap-46 stop at Monza it gives third, 1.1 s ahead of LEC, which is where he came out.
+
+**Pit window.** The chart is the same rejoin estimate, worked out for the top 5 on every lap but the race's last. It uses the green-flag loss on green laps and the safety car loss under a safety car or VSC, where the session has stops of that kind.
+
+**Undercuts.** An attempt is a car within 3 s of the car ahead that pits first, with the car ahead pitting 1 to 5 laps later. It worked if the first to stop was ahead at the end of the lap after the second stop. If either stop fell under a safety car, VSC or red flag, the pair is left out, because the place may have changed for that reason. The gap is taken the lap before the first stop. Monza in 2025 had one attempt: STR stopped 2 laps before OCO, 2.3 s behind, and didn't get past.
 
 **Gaps and order.** The gap to the leader is the time between the first car completing a lap and each car completing the same lap. The order at the flag is the order on track, by laps completed and then by who finished the last of them first, so penalties aren't applied.
 
@@ -108,13 +113,27 @@ test                tests, with the 2025 Italian Grand Prix as a fixture
 
 Needs Node.js 22.23.4 or later and the [Forge CLI](https://developer.atlassian.com/platform/forge/getting-started/).
 
+To run the tests, no Atlassian account needed:
+
 ```bash
-npm install
+git clone https://github.com/OhKazakh/pit-wall.git
+cd pit-wall
+npm ci
 npm test
 npm run typecheck
+```
+
+To run your own copy on a site where you're an admin:
+
+```bash
+npm install -g @forge/cli
+forge login
+forge register
 forge deploy
 forge install
 ```
+
+`forge login` asks for your Atlassian email and an [API token](https://id.atlassian.com/manage/api-tokens). `forge register` puts your own app ID in `manifest.yml`; without it, the deploy fails because the ID there is mine. Run `forge install` once for Confluence and once for Jira.
 
 ## Credits
 
