@@ -3,7 +3,7 @@ import { buildDebrief, type Debrief } from "./calc/debrief";
 import { claim, openf1, release, store } from "./data/kvs";
 import { type CompactSession, loadSession } from "./data/session";
 
-const VERSION = "v4";
+const VERSION = "v5";
 const DEBRIEF_TTL_DAYS = 30;
 
 export interface PageLink {

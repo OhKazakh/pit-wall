@@ -1,4 +1,4 @@
-import type { CompactSession } from "../data/session";
+import type { CompactSession, PitRow } from "../data/session";
 import { median, round } from "./stats";
 
 // A stop this much slower than the median it is compared with is worth a look.
@@ -31,13 +31,26 @@ export interface StopReview extends PitStop {
   slow: boolean;
 }
 
+// When the safety car leads the field through the pit lane, OpenF1 lists every pass as a pit visit.
+// Those have no stationary time; a car that really stopped on the way through does.
+// shortcut: older seasons have no stationary times at all, so a real stop made then is dropped too.
+export function isPassBehindSafetyCar(session: CompactSession): (pit: PitRow) => boolean {
+  const from = session.messages.find(([, , , , m]) => /SAFETY CAR THROUGH THE PIT LANE/i.test(m))?.[0];
+  if (from === undefined) return () => false;
+  const clear = session.messages.find(([at, flag, scope]) => at > from && flag === "CLEAR" && scope === "Track");
+  const to = clear?.[0] ?? Infinity;
+  return ([, , exit, , stationary]) => stationary === null && exit >= from && exit <= to;
+}
+
 export function pitStops(session: CompactSession): PitStop[] {
   const drivers = new Map(session.drivers.map((d) => [d.number, d]));
   const served = session.messages.flatMap(([at, , , , message]) => {
     const match = SERVED.exec(message);
     return match ? [{ at, seconds: Number(match[1]), car: Number(match[2]) }] : [];
   });
+  const isPass = isPassBehindSafetyCar(session);
   return session.pits
+    .filter((pit) => !isPass(pit))
     .map(([car, lap, exit, lane, stationary]) => {
       const penalty =
         served.find((p) => p.car === car && p.at >= exit - (lane ?? 0) * 1000 && p.at <= exit + PENALTY_WINDOW_MS)

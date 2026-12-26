@@ -1,4 +1,5 @@
 import type { CompactSession } from "../data/session";
+import { isPassBehindSafetyCar } from "./pits";
 import { isNeutralised, lapStatus, statusChanges } from "./status";
 
 export interface LapRecord {
@@ -65,10 +66,17 @@ export function lapTable(session: CompactSession): LapRecord[] {
 
   // OpenF1 stamps a pit visit at the exit and gives the time since the entry. Its lap number
   // isn't always the in-lap, so each end goes on the lap that was running at that moment.
-  for (const [car, , exit, lane] of session.pits) {
+  // Passes behind the safety car come first, to clear their out-laps before real stops set theirs.
+  const isPass = isPassBehindSafetyCar(session);
+  for (const pit of [...session.pits].sort((a, b) => Number(isPass(b)) - Number(isPass(a)))) {
+    const [car, , exit, lane] = pit;
     const own = laps.filter((l) => l.car === car && l.start !== null);
     const running = (at: number) => own.filter((l) => (l.start as number) <= at + 1).at(-1);
     const out = running(exit);
+    if (isPass(pit)) {
+      if (out) out.pitOut = false;
+      continue;
+    }
     if (out) out.pitOut = true;
     if (lane !== null) {
       const into = running(exit - lane * 1000);
