@@ -1,4 +1,4 @@
-import type { CompactSession } from "../data/session";
+import type { CompactSession, StintRow } from "../data/session";
 import { isPassBehindSafetyCar } from "./pits";
 import { isNeutralised, lapStatus, statusChanges } from "./status";
 
@@ -21,6 +21,24 @@ export interface LapRecord {
 }
 
 export const isRace = (type: string) => type === "Race";
+
+// OpenF1 also starts a new stint at each pass behind the safety car. On the same compound that is
+// the same set of tyres, so it is joined to the stint before and the later ones move up.
+function realStints(session: CompactSession): StintRow[] {
+  const passes = session.pits.filter(isPassBehindSafetyCar(session));
+  if (!passes.length) return session.stints;
+  return [...new Set(session.stints.map(([car]) => car))].flatMap((car) => {
+    // These sessions also hold empty and repeated stints; the last one for a starting lap counts.
+    const byStart = new Map(session.stints.filter((s) => s[0] === car && s[4] >= s[3]).map((s) => [s[3], s]));
+    const joined: StintRow[] = [];
+    for (const [, , compound, first, last, age] of [...byStart.values()].sort((a, b) => a[3] - b[3])) {
+      const before = joined.at(-1);
+      if (before?.[2] === compound && passes.some((p) => p[0] === car && p[1] === first)) before[4] = last;
+      else joined.push([car, joined.length + 1, compound, first, last, age]);
+    }
+    return joined;
+  });
+}
 
 export function lapTable(session: CompactSession): LapRecord[] {
   const race = isRace(session.info.type);
@@ -54,7 +72,7 @@ export function lapTable(session: CompactSession): LapRecord[] {
     };
   });
 
-  for (const [car, stint, compound, first, last, age] of session.stints) {
+  for (const [car, stint, compound, first, last, age] of realStints(session)) {
     for (const lap of laps) {
       if (lap.car === car && lap.lap >= first && lap.lap <= last) {
         lap.stint = stint;

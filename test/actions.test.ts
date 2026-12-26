@@ -75,7 +75,7 @@ test("an issue links the page only when the page debriefs that session", async (
 });
 
 test("an issue filed away from a debrief page still gets a full link", async () => {
-  saved.set("debrief:1:v5", {
+  saved.set("debrief:1:v6", {
     session: { key: 1, year: 2025, meetingName: "Italian Grand Prix", name: "Race" },
     findings: [{ id: "stop-NOR-46", kind: "slow-stop", title: "t", detail: "d", numbers: {} }],
   });

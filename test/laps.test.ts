@@ -40,3 +40,15 @@ test("following the safety car through the pit lane is not a stop, but stopping 
   expect(visits).toEqual([[2, 2], [2, 3]]);
   expect(pitStops(session).map((s) => s.car)).toEqual([2]);
 });
+
+test("a pass behind the safety car doesn't start a new stint, but a stop for fresh tyres does", () => {
+  const session = {
+    info: { type: "Race" },
+    drivers: [],
+    laps: [1, 2, 3, 4, 5].map((n) => [1, n, (n - 1) * 100_000, 100, null, null, null, 0]),
+    stints: [[1, 1, "HARD", 1, 1, 0], [1, 2, "HARD", 2, 2, 1], [1, 3, "HARD", 3, 3, 2], [1, 4, "HARD", 4, 5, 0]],
+    pits: [[1, 2, 205_000, 15, null], [1, 3, 305_000, 15, null], [1, 4, 405_000, 20, 2.5]],
+    messages: [[150_000, null, null, null, "SAFETY CAR THROUGH THE PIT LANE"]],
+  } as unknown as CompactSession;
+  expect(lapTable(session).map((l) => [l.stint, l.tyreAge])).toEqual([[1, 1], [1, 2], [1, 3], [2, 1], [2, 2]]);
+});
