@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { buildDebrief, displayName, stintDetail } from "../src/calc/debrief";
+import { buildDebrief, displayName, stintDetail, weatherSummary } from "../src/calc/debrief";
 import { monza } from "./monza";
 
 test("Monza 2025: the order at the flag, the race length and the findings", () => {
@@ -41,4 +41,10 @@ test("a stop with no stationary time still counts towards the driver's stops", (
   const d = buildDebrief(session);
   expect(d.stops.some((s) => s.driver === "NOR")).toBe(false);
   expect(d.drivers.find((x) => x.driver === "NOR")?.stops).toBe(1);
+});
+
+test("weather: temperature ranges and rain; null without readings", () => {
+  expect(weatherSummary([[0, 24, 40, 0], [1, 26, 45, 1], [2, null, 43, 0]])).toEqual({ air: [24, 26], track: [40, 45], rain: true });
+  expect(weatherSummary(undefined)).toBeNull();
+  expect(weatherSummary([])).toBeNull();
 });

@@ -19,6 +19,23 @@ export interface DriverSummary {
   stops: number;
 }
 
+export interface WeatherSummary {
+  air: [number, number];
+  track: [number, number];
+  rain: boolean;
+}
+
+export function weatherSummary(rows: CompactSession["weather"]): WeatherSummary | null {
+  const range = (values: (number | null)[]): [number, number] | null => {
+    const v = values.filter((x): x is number => x !== null);
+    return v.length ? [Math.min(...v), Math.max(...v)] : null;
+  };
+  const air = range((rows ?? []).map((r) => r[1]));
+  const track = range((rows ?? []).map((r) => r[2]));
+  if (!air || !track) return null;
+  return { air, track, rain: (rows ?? []).some((r) => r[3] === 1) };
+}
+
 export interface Debrief {
   session: SessionInfo;
   totalLaps: number;
@@ -31,6 +48,7 @@ export interface Debrief {
   pitWindow: PitWindowPoint[]; // the top 5 at the flag
   gaps: Gap[];
   findings: Finding[];
+  weather: WeatherSummary | null;
 }
 
 // OpenF1 writes surnames in capitals ("Max VERSTAPPEN"); pages read better without.
@@ -75,6 +93,7 @@ export function buildDebrief(session: CompactSession): Debrief {
     pitWindow: race ? pitWindow(laps, order.slice(0, 5), gaps) : [],
     undercuts: race ? undercuts(laps, gaps) : [],
     gaps,
+    weather: weatherSummary(session.weather),
     findings: [...stopFindings(stops), ...wearFindings(stints)].sort((a, b) => a.lap - b.lap),
   };
 }

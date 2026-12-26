@@ -1,5 +1,5 @@
 import type { OpenF1 } from "../openf1/client";
-import type { Driver, Lap, Meeting, Pit, RaceControl, Session, Stint } from "../openf1/types";
+import type { Driver, Lap, Meeting, Pit, RaceControl, Session, Stint, Weather } from "../openf1/types";
 
 // A session's timing data, trimmed to what Pit Wall reads so a whole race fits in one
 // Forge storage value. Rows are tuples to keep the JSON small.
@@ -32,6 +32,9 @@ export type PitRow = [number, number, number, number | null, number | null];
 // time (ms), flag, scope, sector, message
 export type MessageRow = [number, string | null, string | null, number | null, string];
 
+// time (ms), air temperature (°C), track temperature (°C), rain (1/0)
+export type WeatherRow = [number, number | null, number | null, number];
+
 export interface CompactSession {
   info: SessionInfo;
   drivers: DriverInfo[];
@@ -39,6 +42,7 @@ export interface CompactSession {
   stints: StintRow[];
   pits: PitRow[];
   messages: MessageRow[];
+  weather?: WeatherRow[]; // absent in sessions stored before weather was added
 }
 
 export interface Store {
@@ -61,6 +65,7 @@ export function compact(
   stints: Stint[],
   pits: Pit[],
   messages: RaceControl[],
+  weather: Weather[] = [],
 ): CompactSession {
   const seen = new Set<number>();
   return {
@@ -104,6 +109,7 @@ export function compact(
     ]),
     pits: pits.map((p) => [p.driver_number, p.lap_number, Date.parse(p.date), p.lane_duration, p.stop_duration]),
     messages: messages.map((m) => [Date.parse(m.date), m.flag, m.scope, m.sector, m.message ?? ""]),
+    weather: weather.map((w) => [Date.parse(w.date), w.air_temperature, w.track_temperature, w.rainfall ? 1 : 0]),
   };
 }
 
@@ -154,6 +160,7 @@ export async function loadSession(sessionKey: number, api: OpenF1, store: Store)
     await api.get<Stint>("stints", params),
     await api.get<Pit>("pit", params),
     await api.get<RaceControl>("race_control", params),
+    await api.get<Weather>("weather", params),
   );
   if (!data.laps.length) throw new Error("OpenF1 has no laps for this session yet.");
 

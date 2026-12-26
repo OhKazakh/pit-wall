@@ -68,3 +68,10 @@ export interface RaceControl {
   sector: number | null;
   message: string | null;
 }
+
+export interface Weather {
+  date: string;
+  air_temperature: number | null;
+  track_temperature: number | null;
+  rainfall: number | null;
+}

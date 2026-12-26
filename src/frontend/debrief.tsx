@@ -157,6 +157,8 @@ const App = () => {
     setIssues((current) => ({ ...current, [finding.id]: issue }));
   };
 
+  const range = ([lo, hi]: [number, number]) => (lo === hi ? `${lo}` : `${lo} to ${hi}`);
+
   return (
     <Stack space="space.200">
       <Stack space="space.050">
@@ -168,7 +170,10 @@ const App = () => {
           {race && data.drivers[0]?.position === 1
             ? `${data.drivers[0].name} first on the road, ahead of ${data.drivers.slice(1, 3).map((d) => d.driver).join(" and ")}. `
             : ""}
-          {fastest ? `Fastest clean lap: ${fastest.driver}, ${lapTime(fastest.bestLap)}.` : ""}
+          {fastest ? `Fastest clean lap: ${fastest.driver}, ${lapTime(fastest.bestLap)}. ` : ""}
+          {data.weather
+            ? `Track ${range(data.weather.track)} °C, air ${range(data.weather.air)} °C, ${data.weather.rain ? "rain at some point" : "dry"}.`
+            : ""}
         </Text>
       </Stack>
 
