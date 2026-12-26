@@ -227,7 +227,7 @@ export async function pitStops(payload: ActionPayload) {
         ? {
             rejoin: estimate ?? `No estimate: ${code ?? "a driver"} needs a timed lap ${pitLap} and the session needs stops to measure a pit loss from.`,
             rejoinMethod:
-              "Pit loss is the median, over this session's stops, of in-lap plus out-lap minus two laps at the car's own pace before the stop. The car's gap to the leader at the end of pitLap plus that loss is set among the others' gaps on that lap, assuming they keep their gaps. Times in seconds.",
+              "Pit loss is the median, over this session's stops, of in-lap plus out-lap minus two laps at the car's own pace before the stop. Under a safety car or VSC it is measured against the cars that stayed out over the same two laps; if no stop allows that, the green-flag loss is used. The car's gap to the leader at the end of pitLap plus that loss is set among the others' gaps on that lap, assuming they keep their gaps. Times in seconds.",
           }
         : {}),
     };

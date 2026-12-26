@@ -48,3 +48,22 @@ test("a stop's loss is in-lap plus out-lap less two laps at the car's pace befor
   const outLap = lap({ lap: 7, time: 105, pitOut: true, accurate: false, start: 550_000, end: 655_000 });
   expect(stopLosses([...before, inLap, outLap])).toEqual([{ driver: "AAA", lap: 6, loss: 25, neutralised: false }]);
 });
+
+// Five cars 2 s apart lap in 90 s, then in 140 s behind a safety car on laps 6 and 7. AAA stops on lap 6.
+const safetyCar = (stopCost: number) =>
+  ["AAA", "BBB", "CCC", "DDD", "EEE"].flatMap((driver, i) =>
+    [1, 2, 3, 4, 5, 6, 7].map((n) => {
+      const stops = driver === "AAA";
+      const cost = stops ? (n === 6 ? 2 : n === 7 ? stopCost : 0) : 0;
+      const end = 1000 * (90 * Math.min(n, 5) + 140 * Math.max(n - 5, 0) + 2 * i + cost);
+      return lap({ car: i + 1, driver, lap: n, time: (n > 5 ? 140 : 90) + cost, end, status: n > 5 ? "4" : "1", pitIn: stops && n === 6, pitOut: stops && n === 7 });
+    }),
+  );
+
+test("a safety car stop is measured against the cars that stayed out, not green-flag pace", () => {
+  const laps = safetyCar(5);
+  expect(stopLosses(laps)).toEqual([{ driver: "AAA", lap: 6, loss: 5, neutralised: true }]);
+  // Against 90 s laps the stop would look like 105 s and put any car last.
+  expect(rejoin(laps, "BBB", 6)).toMatchObject({ pitLoss: { seconds: 5, stops: 1 }, projectedPosition: 4 });
+  expect(typicalLoss(stopLosses(safetyCar(-3)), true)).toEqual({ seconds: 0, stops: 1 });
+});

@@ -16,14 +16,36 @@ export interface StopLoss {
   neutralised: boolean; // safety car or VSC during the in-lap or out-lap
 }
 
+// A stop under a safety car or VSC, against the median of the cars that stayed out over the same
+// two laps: everyone is slow then, so green-flag pace would make the stop look far too costly.
+function neutralisedLoss(laps: LapRecord[], inLap: LapRecord): number | null {
+  const twoLaps = (car: number) => {
+    const from = laps.find((l) => l.car === car && l.lap === inLap.lap - 1)?.end;
+    const to = laps.find((l) => l.car === car && l.lap === inLap.lap + 1)?.end;
+    return from == null || to == null ? null : (to - from) / 1000;
+  };
+  const during = laps.filter((l) => l.lap === inLap.lap || l.lap === inLap.lap + 1);
+  const pitted = new Set(during.filter((l) => l.pitIn || l.pitOut).map((l) => l.car));
+  const stayedOut = [...new Set(during.map((l) => l.car))].filter((car) => !pitted.has(car));
+  const field = median(stayedOut.map(twoLaps).filter((t) => t !== null));
+  const own = twoLaps(inLap.car);
+  return own === null || field === null ? null : own - field;
+}
+
 // What a stop cost on track: the in-lap and the out-lap, less two laps at the car's own pace
 // just before it. That covers the pit lane, the stop itself and the slower entry and exit.
 export function stopLosses(laps: LapRecord[]): StopLoss[] {
   const out: StopLoss[] = [];
   for (const inLap of laps) {
-    if (!inLap.pitIn || inLap.time === null) continue;
+    if (!inLap.pitIn) continue;
     const outLap = laps.find((l) => l.car === inLap.car && l.lap === inLap.lap + 1);
-    if (!outLap?.pitOut || outLap.time === null) continue;
+    if (!outLap?.pitOut) continue;
+    if (isNeutralised(inLap.status) || isNeutralised(outLap.status)) {
+      const loss = outLap.pitIn ? null : neutralisedLoss(laps, inLap);
+      if (loss !== null) out.push({ driver: inLap.driver, lap: inLap.lap, loss: round(loss, 1), neutralised: true });
+      continue;
+    }
+    if (inLap.time === null || outLap.time === null) continue;
     const before = laps.filter(
       (l) => l.car === inLap.car && l.accurate && l.lap < inLap.lap && l.lap >= inLap.lap - PACE_LAPS,
     );
@@ -31,12 +53,7 @@ export function stopLosses(laps: LapRecord[]): StopLoss[] {
     if (pace === null) continue;
     const loss = inLap.time + outLap.time - 2 * pace;
     if (loss < MIN_LOSS_S || loss > MAX_LOSS_S) continue;
-    out.push({
-      driver: inLap.driver,
-      lap: inLap.lap,
-      loss: round(loss, 1),
-      neutralised: isNeutralised(inLap.status) || isNeutralised(outLap.status),
-    });
+    out.push({ driver: inLap.driver, lap: inLap.lap, loss: round(loss, 1), neutralised: false });
   }
   return out;
 }
@@ -49,7 +66,8 @@ export interface PitLoss {
 export function typicalLoss(losses: StopLoss[], neutralised: boolean): PitLoss | null {
   const picked = losses.filter((l) => l.neutralised === neutralised).map((l) => l.loss);
   const m = median(picked);
-  return m === null ? null : { seconds: round(m, 1), stops: picked.length };
+  // When most of the field stops together the median can dip below zero, but no stop gains time.
+  return m === null ? null : { seconds: Math.max(0, round(m, 1)), stops: picked.length };
 }
 
 export interface Rejoin {
@@ -121,8 +139,8 @@ export interface PitWindowPoint {
 }
 
 // The rejoin estimate for each lap but a car's last, when a stop has no lap left to come out on.
-// Safety car and VSC laps are left out: a stop's loss there is measured against green-flag pace,
-// but the others are slow too, so the estimate would put the car far too low.
+// Safety car and VSC laps are left out: the loss there is measured only on the laps cars really
+// stopped on, and changes as the field bunches up behind the safety car.
 export function pitWindow(laps: LapRecord[], drivers: string[], gaps: Gap[] = gapsToLeader(laps)): PitWindowPoint[] {
   const losses = stopLosses(laps);
   return drivers.flatMap((driver) => {
